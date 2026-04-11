@@ -50,7 +50,7 @@ const App: React.FC = () => {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
   // We'll init the hook after joining a room
-  const { stream, remoteStream, startScreenShare } = useWebRTC(userName, roomCode);
+  const { stream, remoteStream, startScreenShare, initMedia } = useWebRTC(userName, roomCode);
 
   useEffect(() => {
     if (localVideoRef.current && stream) {
@@ -63,6 +63,18 @@ const App: React.FC = () => {
       remoteVideoRef.current.srcObject = remoteStream;
     }
   }, [remoteStream, callActive]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (status === 'chat') {
+        const msg = "Are you sure? Your chat history will be deleted.";
+        e.returnValue = msg;
+        return msg;
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [status]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -111,17 +123,31 @@ const App: React.FC = () => {
     setInputText('');
   };
 
-  const toggleMic = () => {
-    if (stream) {
-      stream.getAudioTracks().forEach(track => track.enabled = !track.enabled);
-      setIsMicMuted(!isMicMuted);
+  const toggleMic = async () => {
+    if (!stream) {
+      await initMedia(false, true);
+      setIsMicMuted(false);
+      return;
+    }
+    const audioTrack = stream.getAudioTracks()[0];
+    if (audioTrack) {
+      audioTrack.enabled = !audioTrack.enabled;
+      setIsMicMuted(!audioTrack.enabled);
     }
   };
 
-  const toggleCamera = () => {
-    if (stream) {
-      stream.getVideoTracks().forEach(track => track.enabled = !track.enabled);
-      setIsCameraOff(!isCameraOff);
+  const toggleCamera = async () => {
+    if (!stream || stream.getVideoTracks().length === 0) {
+      await initMedia(true, isMicMuted ? false : true);
+      setIsCameraOff(false);
+      setCallActive(true);
+      return;
+    }
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.enabled = !videoTrack.enabled;
+      setIsCameraOff(!videoTrack.enabled);
+      setCallActive(videoTrack.enabled);
     }
   };
 
@@ -243,26 +269,69 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Call Overlay */}
+                {/* WhatsApp-Style Call Overlay */}
                 <AnimatePresence>
                   {callActive && (
                     <motion.div 
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="bg-black/80 flex p-4 gap-4 overflow-hidden"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="call-overlay"
                     >
-                      <div className="flex-1 bg-[#111b21] rounded-xl overflow-hidden relative aspect-video border border-white/10">
-                        <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
-                        <div className="absolute bottom-3 left-3 bg-black/40 px-2 py-1 rounded text-xs">Remote Participant</div>
+                      {/* Name Header */}
+                      <div className="call-user-name">
+                        <h2>{roomCode}</h2>
+                        <p className="call-status">WhatsApp Video Call...</p>
                       </div>
-                      <div className="w-64 bg-[#111b21] rounded-xl overflow-hidden relative border border-white/10">
-                        <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover shadow-2xl" />
-                        <div className="absolute bottom-3 left-3 bg-black/40 px-2 py-1 rounded text-xs">You</div>
+
+                      {/* Remote Video (Full Screen) */}
+                      <div className="remote-video-container">
+                        {remoteStream ? (
+                          <video ref={remoteVideoRef} autoPlay playsInline className="remote-video" />
+                        ) : (
+                          <div className="flex flex-col items-center gap-4">
+                            <div className="avatar w-24 h-24 text-4xl">{getInitials(roomCode)}</div>
+                            <p className="text-wa-text-secondary animate-pulse">Waiting for participant...</p>
+                          </div>
+                        )}
                       </div>
-                      <div className="flex flex-col gap-4 justify-center">
-                        <button onClick={() => setCallActive(false)} className="p-4 bg-red-500 rounded-full text-white hover:scale-110 transition-transform" style={{ backgroundColor: 'var(--danger)' }}>
-                           <X className="w-6 h-6" />
+
+                      {/* Local Video (Floating PiP) */}
+                      <div className="local-video-pip">
+                        <video ref={localVideoRef} autoPlay playsInline muted />
+                        {isCameraOff && (
+                           <div className="absolute inset-0 flex items-center justify-center bg-[#111b21]">
+                              <VideoOff className="w-8 h-8 text-wa-text-secondary" />
+                           </div>
+                        )}
+                      </div>
+
+                      {/* Floating Control Bar */}
+                      <div className="call-controls">
+                        <button 
+                          onClick={toggleMic} 
+                          className={`call-btn ${!isMicMuted ? 'active' : ''}`}
+                        >
+                          {isMicMuted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+                        </button>
+                        
+                        <button 
+                          onClick={toggleCamera} 
+                          className={`call-btn ${!isCameraOff ? 'active' : ''}`}
+                        >
+                          {isCameraOff ? <VideoOff className="w-6 h-6" /> : <Video className="w-6 h-6" />}
+                        </button>
+
+                        <button 
+                          onClick={() => {
+                            setCallActive(false);
+                            if (stream) {
+                               stream.getTracks().forEach(t => { t.stop(); t.enabled = false; });
+                            }
+                          }} 
+                          className="call-btn danger"
+                        >
+                           <X className="w-8 h-8" />
                         </button>
                       </div>
                     </motion.div>

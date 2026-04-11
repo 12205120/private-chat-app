@@ -10,37 +10,64 @@ export const useWebRTC = (userName: string, roomCode: string) => {
   const socketRef = useRef<Socket | null>(null);
   const peersRef = useRef<any[]>([]);
 
-  useEffect(() => {
-    if (!userName || !roomCode) return;
-    
-    // Connect with WebSocket to avoid polling issues
-    socketRef.current = io(CONFIG.BACKEND_URL, { transports: ['websocket'] });
-
-    navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then((currentStream) => {
+  const initMedia = async (video: boolean, audio: boolean) => {
+    try {
+      // Permission prompt only when this is called
+      const currentStream = await navigator.mediaDevices.getUserMedia({ video, audio });
       setStream(currentStream);
 
+      // If we already have Peers, they should get the tracks
+      currentStream.getTracks().forEach(track => {
+        peersRef.current.forEach(p => {
+          p.peer.addTrack(track, currentStream);
+        });
+      });
+
+      // Handle signaling for future connections
       socketRef.current?.on('signal', ({ from, signal }) => {
         const item = peersRef.current.find(p => p.peerID === from);
         if (item) {
           item.peer.signal(signal);
         } else {
-          // Create new peer for the signal (caller)
           const peer = createPeer(from, socketRef.current!.id as string, currentStream);
-          peersRef.current.push({
-            peerID: from,
-            peer,
-          });
+          peersRef.current.push({ peerID: from, peer });
           setPeers(prev => [...prev, peer]);
           peer.signal(signal);
         }
       });
-    });
+
+      return currentStream;
+    } catch (err) {
+      console.error("Media initialization failed", err);
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    if (!userName || !roomCode) return;
+    
+    // Connect with WebSocket to avoid polling issues
+    if (!socketRef.current) {
+      socketRef.current = io(CONFIG.BACKEND_URL, { transports: ['websocket'] });
+    }
 
     return () => {
-      socketRef.current?.disconnect();
-      stream?.getTracks().forEach(track => track.stop());
+      // Don't disconnect socket on every re-render, only on cleanup
     };
   }, [userName, roomCode]);
+
+  // Separate cleanup for session end
+  useEffect(() => {
+    return () => {
+      socketRef.current?.disconnect();
+      if (stream) {
+        stream.getTracks().forEach(track => {
+          track.stop();
+          track.enabled = false;
+        });
+      }
+    };
+  }, []);
 
   const createPeer = (userToSignal: string, _callerID: string, stream: MediaStream) => {
     const peer = new Peer({
@@ -80,6 +107,7 @@ export const useWebRTC = (userName: string, roomCode: string) => {
     remoteStream,
     peers,
     startScreenShare,
+    initMedia,
     socket: socketRef.current
   };
 };

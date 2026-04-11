@@ -46,6 +46,7 @@ const App: React.FC = () => {
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [preferredSide, setPreferredSide] = useState<'left' | 'right'>('right');
   const [incomingCall, setIncomingCall] = useState<{ fromId: string, fromName: string } | null>(null);
+  const [isCalling, setIsCalling] = useState(false);
   const [mobileView, setMobileView] = useState<'sidebar' | 'chat'>('sidebar');
   
   const socketRef = useRef<Socket | null>(null);
@@ -110,16 +111,18 @@ const App: React.FC = () => {
 
     // Call Events
     socket.on('incoming-call', (data) => {
-      setIncomingCall(data);
+      if (data.fromId !== socket.id) {
+        setIncomingCall(data);
+      }
     });
 
     socket.on('call-response', ({ accepted }) => {
+      setIsCalling(false);
       if (accepted) {
         initMedia(true, true);
         setIsCameraOff(false);
         setCallActive(true);
       } else {
-        alert("Call was declined.");
         setCallActive(false);
       }
     });
@@ -173,8 +176,7 @@ const App: React.FC = () => {
     } else {
        // Send call request to others in the room
        socketRef.current?.emit('call-request', { to: roomCode, fromName: userName });
-       setCallActive(true);
-       alert("Call request sent...");
+       setIsCalling(true);
     }
   };
 
@@ -331,20 +333,27 @@ const App: React.FC = () => {
 
                       {/* Remote Video (Full Screen) */}
                       <div className="remote-video-container">
-                        {remoteStream ? (
+                        {isCalling && (
+                          <div className="flex flex-col items-center gap-4 z-20">
+                            <div className="avatar w-24 h-24 text-4xl animate-pulse">{getInitials(roomCode)}</div>
+                            <p className="text-white text-xl font-medium">Calling {roomCode}...</p>
+                            <p className="text-wa-text-secondary">Ringing...</p>
+                          </div>
+                        )}
+                        {remoteStream && !isCalling ? (
                           <video ref={remoteVideoRef} autoPlay playsInline className="remote-video" />
-                        ) : (
+                        ) : !isCalling ? (
                           <div className="flex flex-col items-center gap-4">
                             <div className="avatar w-24 h-24 text-4xl">{getInitials(roomCode)}</div>
                             <p className="text-wa-text-secondary animate-pulse">Waiting for participant...</p>
                           </div>
-                        )}
+                        ) : null}
                       </div>
 
                       {/* Local Video (Floating PiP) */}
                       <div className="local-video-pip">
                         <video ref={localVideoRef} autoPlay playsInline muted />
-                        {isCameraOff && (
+                        {(isCameraOff || isCalling) && (
                            <div className="absolute inset-0 flex items-center justify-center bg-[#111b21]">
                               <VideoOff className="w-8 h-8 text-wa-text-secondary" />
                            </div>
@@ -370,6 +379,7 @@ const App: React.FC = () => {
                         <button 
                           onClick={() => {
                             setCallActive(false);
+                            setIsCalling(false);
                             if (stream) {
                                stream.getTracks().forEach(t => { t.stop(); t.enabled = false; });
                             }

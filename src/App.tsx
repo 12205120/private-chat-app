@@ -14,7 +14,8 @@ import {
   Smile,
   MicOff,
   VideoOff,
-  KeyRound
+  KeyRound,
+  ArrowLeft
 } from 'lucide-react';
 import { CONFIG } from './config';
 import { useWebRTC } from './hooks/useWebRTC';
@@ -43,6 +44,7 @@ const App: React.FC = () => {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
+  const [mobileView, setMobileView] = useState<'sidebar' | 'chat'>('sidebar');
   
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -96,6 +98,7 @@ const App: React.FC = () => {
 
     socket.on('joined-success', () => {
       setStatus('chat');
+      setMobileView('chat');
     });
 
     socket.on('error', (msg) => {
@@ -145,9 +148,10 @@ const App: React.FC = () => {
     }
     const videoTrack = stream.getVideoTracks()[0];
     if (videoTrack) {
-      videoTrack.enabled = !videoTrack.enabled;
-      setIsCameraOff(!videoTrack.enabled);
-      setCallActive(videoTrack.enabled);
+      const newState = !videoTrack.enabled;
+      videoTrack.enabled = newState;
+      setIsCameraOff(!newState);
+      setCallActive(newState);
     }
   };
 
@@ -201,7 +205,7 @@ const App: React.FC = () => {
         {status === 'chat' && (
           <div className="flex w-full h-full overflow-hidden">
             {/* Sidebar */}
-            <div className="sidebar">
+            <div className={`sidebar ${mobileView === 'chat' ? 'hidden' : ''}`}>
               <div className="chat-header justify-between">
                 <div className="avatar w-10 h-10">{getInitials(userName)}</div>
                 <div className="flex gap-5 text-secondary">
@@ -236,6 +240,9 @@ const App: React.FC = () => {
               <div className="chat-content">
                 <div className="chat-header justify-between relative z-10">
                   <div className="flex items-center gap-3">
+                    <button className="back-btn" onClick={() => setMobileView('sidebar')}>
+                      <ArrowLeft className="w-6 h-6" />
+                    </button>
                     <div className="avatar w-10 h-10">#</div>
                     <div>
                       <h4 className="font-semibold text-sm">Room: {roomCode}</h4>

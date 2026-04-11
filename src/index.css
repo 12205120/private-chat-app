@@ -385,3 +385,76 @@ body {
   color: var(--wa-text-secondary);
   margin-top: 4px;
 }
+
+/* --- MOBILE RESPONSIVENESS --- */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 100%;
+    max-width: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 5;
+    transition: transform 0.3s ease;
+  }
+
+  .sidebar.hidden {
+    transform: translateX(-100%);
+  }
+
+  .chat-area {
+    width: 100%;
+    position: relative;
+    z-index: 10;
+  }
+
+  .chat-area.active {
+    transform: translateX(0);
+  }
+
+  /* Bubble width for mobile */
+  .bubble {
+    max-width: 85%;
+  }
+
+  /* Call Overlay for mobile */
+  .local-video-pip {
+    width: 90px;
+    height: 140px;
+    top: 10px;
+    right: 10px;
+  }
+
+  .call-controls {
+    bottom: 20px;
+    padding: 10px 20px;
+    gap: 15px;
+    width: 90%;
+  }
+
+  .call-btn {
+    width: 45px;
+    height: 45px;
+  }
+
+  .call-user-name h2 {
+    font-size: 20px;
+  }
+}
+
+/* Back Button for mobile */
+.back-btn {
+  display: none;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .back-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 8px;
+    color: var(--wa-accent);
+  }
+}

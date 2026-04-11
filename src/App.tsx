@@ -113,7 +113,7 @@ const App: React.FC = () => {
       setIncomingCall(data);
     });
 
-    socket.on('call-response', ({ accepted, fromId }) => {
+    socket.on('call-response', ({ accepted }) => {
       if (accepted) {
         initMedia(true, true);
         setIsCameraOff(false);

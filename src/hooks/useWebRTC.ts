@@ -25,7 +25,7 @@ export const useWebRTC = (userName: string, roomCode: string) => {
           item.peer.signal(signal);
         } else {
           // Create new peer for the signal (caller)
-          const peer = createPeer(from, socketRef.current!.id, currentStream);
+          const peer = createPeer(from, socketRef.current!.id as string, currentStream);
           peersRef.current.push({
             peerID: from,
             peer,

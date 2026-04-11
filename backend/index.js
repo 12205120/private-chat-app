@@ -45,6 +45,15 @@ io.on('connection', (socket) => {
     io.to(to).emit('signal', { from: socket.id, signal });
   });
 
+  // Call Initiation Request
+  socket.on('call-request', ({ to, fromName }) => {
+    io.to(to).emit('incoming-call', { fromId: socket.id, fromName });
+  });
+
+  socket.on('call-response', ({ to, accepted }) => {
+    io.to(to).emit('call-response', { accepted, fromId: socket.id });
+  });
+
   // Chat logic (scoped to room)
   socket.on('send-message', (data) => {
     const session = sessions.get(socket.id);

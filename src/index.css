@@ -173,16 +173,28 @@ body {
   box-shadow: 0 1px 0.5px rgba(0,0,0,0.13);
 }
 
-.bubble.sent {
-  background-color: var(--wa-bubble-sent);
+.bubble.sent.side-right {
   align-self: flex-end;
   border-top-right-radius: 0;
+  background-color: var(--wa-bubble-sent);
 }
 
-.bubble.received {
-  background-color: var(--wa-bubble-received);
+.bubble.sent.side-left {
   align-self: flex-start;
   border-top-left-radius: 0;
+  background-color: var(--wa-bubble-sent);
+}
+
+.bubble.received.side-right {
+  align-self: flex-start;
+  border-top-left-radius: 0;
+  background-color: var(--wa-bubble-received);
+}
+
+.bubble.received.side-left {
+  align-self: flex-end;
+  border-top-right-radius: 0;
+  background-color: var(--wa-bubble-received);
 }
 
 .bubble-time {

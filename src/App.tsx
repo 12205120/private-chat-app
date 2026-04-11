@@ -44,6 +44,8 @@ const App: React.FC = () => {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
+  const [preferredSide, setPreferredSide] = useState<'left' | 'right'>('right');
+  const [incomingCall, setIncomingCall] = useState<{ fromId: string, fromName: string } | null>(null);
   const [mobileView, setMobileView] = useState<'sidebar' | 'chat'>('sidebar');
   
   const socketRef = useRef<Socket | null>(null);
@@ -106,6 +108,22 @@ const App: React.FC = () => {
       socket.disconnect();
     });
 
+    // Call Events
+    socket.on('incoming-call', (data) => {
+      setIncomingCall(data);
+    });
+
+    socket.on('call-response', ({ accepted, fromId }) => {
+      if (accepted) {
+        initMedia(true, true);
+        setIsCameraOff(false);
+        setCallActive(true);
+      } else {
+        alert("Call was declined.");
+        setCallActive(false);
+      }
+    });
+
     // Chat events
     socket.on('receive-message', (data: Message) => {
       setMessages(prev => [...prev, data]);
@@ -152,6 +170,11 @@ const App: React.FC = () => {
       videoTrack.enabled = newState;
       setIsCameraOff(!newState);
       setCallActive(newState);
+    } else {
+       // Send call request to others in the room
+       socketRef.current?.emit('call-request', { to: roomCode, fromName: userName });
+       setCallActive(true);
+       alert("Call request sent...");
     }
   };
 
@@ -195,6 +218,21 @@ const App: React.FC = () => {
 
               {error && <p className="mb-4 text-sm" style={{ color: 'var(--danger)' }}>{error}</p>}
               
+              <div className="flex gap-4 p-2 bg-white/5 rounded-lg mb-4">
+                 <button 
+                  onClick={() => setPreferredSide('left')}
+                  className={`flex-1 p-2 rounded ${preferredSide === 'left' ? 'bg-wa-accent text-dark' : 'bg-transparent'}`}
+                 >
+                   Chat Left
+                 </button>
+                 <button 
+                  onClick={() => setPreferredSide('right')}
+                  className={`flex-1 p-2 rounded ${preferredSide === 'right' ? 'bg-wa-accent text-dark' : 'bg-transparent'}`}
+                 >
+                   Chat Right
+                 </button>
+              </div>
+
               <button onClick={handleJoin} className="wa-btn mt-4">
                 JOIN PRIVATE ROOM
               </button>
@@ -345,15 +383,64 @@ const App: React.FC = () => {
                   )}
                 </AnimatePresence>
 
+                {/* Incoming Call Modal */}
+                <AnimatePresence>
+                   {incomingCall && (
+                     <motion.div 
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                     >
+                        <div className="bg-[#111b21] p-8 rounded-2xl border border-wa-accent/30 text-center max-w-sm w-full shadow-2xl">
+                           <div className="avatar w-20 h-20 mx-auto mb-4 text-2xl">{getInitials(incomingCall.fromName)}</div>
+                           <h3 className="text-xl font-bold mb-1">{incomingCall.fromName}</h3>
+                           <p className="text-wa-text-secondary mb-8">Incoming WhatsApp Video Call...</p>
+                           
+                           <div className="flex gap-4">
+                              <button 
+                                onClick={() => {
+                                   socketRef.current?.emit('call-response', { to: roomCode, accepted: false });
+                                   setIncomingCall(null);
+                                }}
+                                className="flex-1 p-4 bg-red-500 rounded-xl hover:bg-red-600 transition"
+                              >
+                                 <X className="w-6 h-6 mx-auto" />
+                              </button>
+                              <button 
+                                onClick={() => {
+                                   socketRef.current?.emit('call-response', { to: roomCode, accepted: true });
+                                   initMedia(true, true);
+                                   setIncomingCall(null);
+                                   setIsCameraOff(false);
+                                   setCallActive(true);
+                                }}
+                                className="flex-1 p-4 bg-wa-accent text-dark rounded-xl hover:bg-wa-accent-dark transition"
+                              >
+                                 <Video className="w-6 h-6 mx-auto" />
+                              </button>
+                           </div>
+                        </div>
+                     </motion.div>
+                   )}
+                </AnimatePresence>
+
                 {/* Messages Container */}
                 <div className="flex-1 overflow-y-auto p-8 flex flex-col gap-2 scroll-smooth">
-                   {messages.map((msg, i) => (
-                      <div key={i} className={`bubble ${msg.from === userName ? 'sent' : 'received'}`}>
-                        {msg.from !== userName && <p className="text-[10px] font-bold text-wa-accent mb-0.5">{msg.from}</p>}
-                        <span>{msg.text}</span>
-                        <span className="bubble-time">{msg.time}</span>
-                      </div>
-                   ))}
+                   {messages.map((msg, i) => {
+                      const isMe = msg.from === userName;
+                      // Logic: If 'isMe' and preferred is 'right', use 'sent' (right).
+                      // If 'isMe' and preferred is 'left', use 'sent' (but CSS will push it left).
+                      // Actually, let's keep it simple: 
+                      // 'sent' is for YOUR messages, 'received' is for OTHERS.
+                      // Then we update CSS based on the 'preferredSide' global state.
+                      return (
+                        <div key={i} className={`bubble ${isMe ? 'sent' : 'received'} side-${preferredSide}`}>
+                          {!isMe && <p className="text-[10px] font-bold text-wa-accent mb-0.5">{msg.from}</p>}
+                          <span>{msg.text}</span>
+                          <span className="bubble-time">{msg.time}</span>
+                        </div>
+                      );
+                   })}
                    <div ref={messagesEndRef} />
                 </div>
 

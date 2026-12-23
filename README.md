@@ -1,73 +1,79 @@
-# React + TypeScript + Vite
+# Private Chat App (Real-Time WebRTC & Socket.io)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+<p>
+  <img src="https://img.shields.io/badge/TypeScript-0B1221?style=flat-square&logo=typescript&logoColor=3B82F6" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/React%2019-0B1221?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/Vite-0B1221?style=flat-square&logo=vite&logoColor=8B5CF6" alt="Vite" />
+  <img src="https://img.shields.io/badge/Node.js-0B1221?style=flat-square&logo=nodedotjs&logoColor=4ADE80" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Socket.io-0B1221?style=flat-square&logo=socketdotio&logoColor=F8FAFC" alt="Socket.io" />
+</p>
 
-Currently, two official plugins are available:
+## Project Overview
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+A full-stack room-based real-time messaging and WebRTC calling application built with **React 19, TypeScript, Vite, Node.js, Express 5, Socket.io, and `simple-peer`**. Users join private rooms using a display name and room code to exchange room-scoped messages and negotiate peer-to-peer WebRTC mesh connections.
 
-## React Compiler
+## Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Room-Based Sessions**: Join rooms with a name and room code; server tracks active sessions in memory (`Map`).
+- **WebRTC Mesh Signaling (`backend/index.js`, `src/hooks/useWebRTC.ts`)**: Handles `join-room`, `user-joined`, `joined-success`, and `signal` events to establish peer-to-peer connections.
+- **Call Negotiation**: Supports `call-request` / `incoming-call` and `call-response` signaling flows.
+- **Scoped Real-Time Chat**: Broadcasts `send-message` events scoped strictly to the sender's room.
+- **Modern Frontend**: React 19 + TypeScript + Vite with Framer Motion animations and Lucide icons.
 
-## Expanding the ESLint configuration
+## Tech Stack
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- **Frontend**: React 19, TypeScript, Vite 8, Framer Motion, Lucide React, `simple-peer`, `socket.io-client`
+- **Backend**: Node.js, Express 5, Socket.io 4, CORS
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Project Structure
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```text
+private-chat-app/
+├── backend/
+│   ├── index.js         # Express + Socket.io signaling & chat server
+│   └── package.json
+├── src/
+│   ├── hooks/
+│   │   └── useWebRTC.ts # WebRTC peer connection hook
+│   ├── App.tsx
+│   ├── config.ts
+│   └── main.tsx
+├── package.json
+└── vite.config.ts
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Installation & Execution
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/12205120/private-chat-app.git
+   cd private-chat-app
+   ```
+2. Install frontend and backend dependencies:
+   ```bash
+   npm install
+   npm --prefix backend install
+   ```
+3. Run both frontend and signaling server together:
+   ```bash
+   npm run dev:all
+   ```
+   Or run separately:
+   ```bash
+   npm run server   # nodemon backend/index.js
+   npm run dev      # Vite dev server
+   ```
+4. Build for production:
+   ```bash
+   npm run build
+   ```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Limitations & Future Improvements
+
+- **In-Memory Session State**: Active rooms live in a Node `Map`, so sessions reset on server restart and do not scale across multiple server instances without a shared adapter (e.g., Redis).
+- **Open CORS Policy**: Socket.io CORS is currently set to `origin: "*"` — restrict to explicit frontend origins before production deployment.
+- **TURN Server & Auth**: Add TURN relay configuration for stricter NAT networks, room access validation, and automated disconnect cleanup tests.
+
+## Author
+
+**Shaik Rameez** — [GitHub @12205120](https://github.com/12205120)
